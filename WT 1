@@ -1,0 +1,320 @@
+This is a multi-step project involving components, services, and routing. Here is the complete plan and commands to create the Angular application with user registration, login, and profile viewing.
+We will use a central Authentication Service to handle the logic and a Mock User object to simulate a backend database.
+1. 🚀 Project Setup and Core Modules
+First, create the project and install the necessary modules.
+A. Create the Application
+In your terminal, run:
+Bash
+ng new user-auth-app --no-standalone
+cd user-auth-app
+Note: We use --no-standalone to stick with the module-based architecture, which is generally easier for beginners.
+________________________________________
+B. Import Core Modules
+Open src/app/app.module.ts and import the modules needed for forms and routing.
+TypeScript
+// src/app/app.module.ts
+
+import { NgModule } from '@angular/core';
+import { BrowserModule } from '@angular/platform-browser';
+import { FormsModule, ReactiveFormsModule } from '@angular/forms'; // <-- 1. Forms
+import { AppRoutingModule } from './app-routing.module';
+
+import { AppComponent } from './app.component';
+
+@NgModule({
+  declarations: [
+    AppComponent,
+    // Components will be added here
+  ],
+  imports: [
+    BrowserModule,
+    AppRoutingModule,
+    // Add Forms modules here
+    **FormsModule**,          // For Template-driven forms (if needed)
+    **ReactiveFormsModule** // For Reactive forms (recommended)
+  ],
+  providers: [],
+  bootstrap: [AppComponent]
+})
+export class AppModule { }
+________________________________________
+2. 🏗️ Generate Components and Service
+Next, generate the required Angular building blocks using the CLI:
+Bash
+# Generate three components
+ng generate component register
+ng generate component login
+ng generate component profile
+
+# Generate the Authentication Service
+ng generate service auth/auth
+________________________________________
+3. 🛡️ Implement the Authentication Service
+This service will handle the login state, user data, and mock the registration/login process.
+Open src/app/auth/auth.service.ts and paste the following code:
+TypeScript
+// src/app/auth/auth.service.ts
+
+import { Injectable } from '@angular/core';
+import { Router } from '@angular/router';
+
+// Define a simple User interface
+interface User {
+  username: string;
+  email: string;
+  // password should ideally not be stored like this
+}
+
+@Injectable({
+  providedIn: 'root'
+})
+export class AuthService {
+  // Mock 'database' storage for registered users
+  private registeredUser: User | null = null;
+  // Holds the data of the currently logged-in user
+  private currentUser: User | null = null;
+
+  constructor(private router: Router) { }
+
+  /** Registration Logic */
+  registerUser(userData: User): boolean {
+    if (this.registeredUser) {
+      console.error('User already registered.');
+      return false;
+    }
+    this.registeredUser = userData;
+    return true; // Registration successful
+  }
+
+  /** Login Logic */
+  loginUser(username: string): boolean {
+    if (this.registeredUser && this.registeredUser.username === username) {
+      // For simplicity, we just check the username against the mock registered user
+      this.currentUser = this.registeredUser;
+      this.router.navigate(['/profile']);
+      return true; // Login successful
+    }
+    return false; // Login failed
+  }
+
+  /** Logout Logic */
+  logoutUser(): void {
+    this.currentUser = null;
+    this.router.navigate(['/login']);
+  }
+
+  /** Getters */
+  getLoggedInUser(): User | null {
+    return this.currentUser;
+  }
+
+  isLoggedIn(): boolean {
+    return !!this.currentUser;
+  }
+}
+________________________________________
+4. 📝 Implement Components
+A. Register Component
+Open src/app/register/register.component.ts:
+TypeScript
+// src/app/register/register.component.ts
+
+import { Component } from '@angular/core';
+import { AuthService } from '../auth/auth.service';
+import { Router } from '@angular/router';
+
+@Component({
+  selector: 'app-register',
+  templateUrl: './register.component.html',
+  styleUrls: ['./register.component.css']
+})
+export class RegisterComponent {
+  registerData = { username: '', email: '', password: '' };
+  message: string = '';
+
+  constructor(private authService: AuthService, private router: Router) { }
+
+  onSubmit(): void {
+    // Only pass necessary data to service
+    const success = this.authService.registerUser(this.registerData);
+    if (success) {
+      alert('Registration successful! Please login.');
+      this.router.navigate(['/login']);
+    } else {
+      this.message = 'Registration failed. User may already exist.';
+    }
+  }
+}
+Open src/app/register/register.component.html (using FormsModule for simplicity):
+HTML
+<div class="container">
+  <h2>Register User</h2>
+  <form (ngSubmit)="onSubmit()">
+    <div>
+      <label for="username">Username:</label>
+      <input id="username" name="username" [(ngModel)]="registerData.username" required>
+    </div>
+
+    <div>
+      <label for="email">Email:</label>
+      <input id="email" name="email" type="email" [(ngModel)]="registerData.email" required>
+    </div>
+
+    <div>
+      <label for="password">Password:</label>
+      <input id="password" name="password" type="password" [(ngModel)]="registerData.password" required>
+    </div>
+
+    <button type="submit">Register</button>
+  </form>
+  <p *ngIf="message">{{ message }}</p>
+  <p>Already have an account? <a routerLink="/login">Login here</a></p>
+</div>
+B. Login Component
+Open src/app/login/login.component.ts:
+TypeScript
+// src/app/login/login.component.ts
+
+import { Component } from '@angular/core';
+import { AuthService } from '../auth/auth.service';
+
+@Component({
+  selector: 'app-login',
+  templateUrl: './login.component.html',
+  styleUrls: ['./login.component.css']
+})
+export class LoginComponent {
+  loginData = { username: '', password: '' };
+  message: string = '';
+
+  constructor(private authService: AuthService) { }
+
+  onSubmit(): void {
+    const success = this.authService.loginUser(this.loginData.username);
+
+    if (!success) {
+      this.message = 'Login failed. Invalid username or user not registered.';
+    }
+    // If successful, the authService handles navigation to /profile
+  }
+}
+Open src/app/login/login.component.html:
+HTML
+<div class="container">
+  <h2>Login User</h2>
+  <form (ngSubmit)="onSubmit()">
+    <div>
+      <label for="username">Username:</label>
+      <input id="username" name="username" [(ngModel)]="loginData.username" required>
+    </div>
+
+    <div>
+      <label for="password">Password:</label>
+      <input id="password" name="password" type="password" [(ngModel)]="loginData.password" required>
+    </div>
+
+    <button type="submit">Login</button>
+  </form>
+  <p *ngIf="message" style="color: red;">{{ message }}</p>
+  <p>New user? <a routerLink="/register">Register here</a></p>
+</div>
+C. Profile Component
+This component shows the data retrieved from the service.
+Open src/app/profile/profile.component.ts:
+TypeScript
+// src/app/profile/profile.component.ts
+
+import { Component, OnInit } from '@angular/core';
+import { AuthService } from '../auth/auth.service';
+
+@Component({
+  selector: 'app-profile',
+  templateUrl: './profile.component.html',
+  styleUrls: ['./profile.component.css']
+})
+export class ProfileComponent implements OnInit {
+  // Use 'any' for simplicity, but in a real app, use the 'User' interface
+  userData: any;
+
+  constructor(private authService: AuthService) { }
+
+  ngOnInit(): void {
+    this.userData = this.authService.getLoggedInUser();
+
+    // Redirect if not logged in
+    if (!this.authService.isLoggedIn()) {
+      alert('You must log in to view the profile.');
+      // The AuthService should handle navigation back to login if user data is null
+    }
+  }
+
+  logout(): void {
+    this.authService.logoutUser();
+  }
+}
+Open src/app/profile/profile.component.html:
+HTML
+<div class="container">
+  <div *ngIf="userData">
+    <h2>Welcome, {{ userData.username }}!</h2>
+    <h3>Your Profile Data:</h3>
+    <ul>
+      <li><strong>Username:</strong> {{ userData.username }}</li>
+      <li><strong>Email:</strong> {{ userData.email }}</li>
+      </ul>
+    <button (click)="logout()">Logout</button>
+  </div>
+
+  <div *ngIf="!userData">
+    <p>Loading user data or user not logged in. <a routerLink="/login">Go to Login</a></p>
+  </div>
+</div>
+________________________________________
+5. 🗺️ Setup Routing
+Open src/app/app-routing.module.ts and configure the paths for the components.
+TypeScript
+// src/app/app-routing.module.ts
+
+import { NgModule } from '@angular/core';
+import { RouterModule, Routes } from '@angular/router';
+import { RegisterComponent } from './register/register.component';
+import { LoginComponent } from './login/login.component';
+import { ProfileComponent } from './profile/profile.component';
+
+const routes: Routes = [
+  // Default path redirects to Register
+  { path: '', redirectTo: '/register', pathMatch: 'full' },
+  { path: 'register', component: RegisterComponent },
+  { path: 'login', component: LoginComponent },
+  { path: 'profile', component: ProfileComponent },
+  // Optional: Wildcard route for 404
+  { path: '**', redirectTo: '/register' }
+];
+
+@NgModule({
+  imports: [RouterModule.forRoot(routes)],
+  exports: [RouterModule]
+})
+export class AppRoutingModule { }
+________________________________________
+6. 🌐 Final Test and Run
+Finally, update src/app/app.component.html to use the router outlet:
+HTML
+<nav>
+  <a routerLink="/register">Register</a> |
+  <a routerLink="/login">Login</a> |
+  <a routerLink="/profile">Profile</a>
+</nav>
+<hr>
+<router-outlet></router-outlet>
+You can now run your application and test the workflow:
+Bash
+ng serve -o
+Workflow:
+1.	The app starts and lands on /register.
+2.	Register a user (e.g., username: masterstudent).
+3.	You are redirected to /login.
+4.	Log in with the same username.
+5.	You are redirected to /profile, where your data is displayed.
+Would you like to extend this application by implementing a basic Authentication Guard to prevent unauthorized access to the /profile route?
+
